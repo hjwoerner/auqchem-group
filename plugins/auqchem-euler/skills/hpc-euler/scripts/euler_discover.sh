@@ -54,7 +54,16 @@ run lquota
 for d in "$HOME" "${SCRATCH:-/cluster/scratch/$USER}" /cluster/project /cluster/work; do
   [ -e "$d" ] && df -h "$d" 2>/dev/null | tail -n 1 | sed "s|^|$d: |"
 done
-ls -d /cluster/project/*/ /cluster/work/*/ 2>/dev/null | while read -r d; do [ -w "$d" ] && echo "writable: $d"; done
+# Group-storage candidates: writable, NOT world-writable (mode 1777 dirs are shared scratch, never group storage).
+echo "your Unix groups: $(id -Gn 2>/dev/null)"
+ls -d /cluster/project/*/ /cluster/work/*/ 2>/dev/null | while read -r d; do
+  [ -w "$d" ] || continue
+  if [ -n "$(find "$d" -maxdepth 0 -perm -0002 2>/dev/null)" ]; then
+    echo "world-writable (NOT group storage, do not use): $d"
+  else
+    echo "group-storage candidate: $(stat -c '%U:%G %A' "$d" 2>/dev/null) $d"
+  fi
+done
 ls "${SCRATCH:-/cluster/scratch/$USER}"/__USAGE_RULES__ 2>/dev/null && head -n 30 "${SCRATCH:-/cluster/scratch/$USER}"/__USAGE_RULES__
 
 section "module stack and candidate codes"

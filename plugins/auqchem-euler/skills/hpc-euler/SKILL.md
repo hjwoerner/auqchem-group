@@ -96,6 +96,10 @@ marketplace must point at a version that has them (README of the group repo).
   are finalized (`auqjob finalize`) to group storage within 15 days. PROGRESS.md records the purge date of each wave.
 - Lustre scratch is slow for many small files [docs]: per-task scratch on `$TMPDIR` (hpc-s3df rule 14), copy back.
 - Shared group storage: `umask 002` and group-owned folders for shared trees. Private projects stay private.
+- **Group storage is a folder owned by your share's Unix group** (`stat -c '%U:%G %A'`; `id -Gn` lists your groups),
+  never a world-writable (mode `1777`) directory under `/cluster/work` or `/cluster/project`: those are shared scratch
+  areas, anyone can pre-create or replace files there, and a site.conf or `AUQ_SW` in one is a security hole. If
+  the owner is unclear, stop and ask the user.
 
 ## Software [docs 2026-12-18]
 - Stacks: `module load stack/2025-06` (modules + Spack; gcc 8/12/14, oneAPI, aocc), `stack/2024-06`. The 2026-06
