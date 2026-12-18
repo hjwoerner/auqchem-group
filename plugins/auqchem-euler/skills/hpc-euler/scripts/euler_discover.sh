@@ -25,6 +25,7 @@ run sinfo -o '%P|%l|%D|%c|%m|%f' | sort -u
 section "your accounts (associations)"
 run sacctmgr -nP show assoc user="$USER" format=account,partition,qos,defaultqos,grptres,maxtres,maxwall
 run my_share_info
+echo "--- ~/.slurm/defaults"; cat "$HOME/.slurm/defaults" 2>/dev/null || echo "(none)"
 
 section "QoS: preemption and limits"
 run sacctmgr -nP show qos format=name,priority,preempt,preemptmode,maxwall,maxtrespu,maxjobspu
@@ -68,8 +69,7 @@ acct=$(sacctmgr -nP show assoc user="$USER" format=account 2>/dev/null | sort -u
 longest=$(sinfo -h -o '%l' 2>/dev/null | grep -v infinite | sort -t- -k1,1n -k2 | tail -n 1)
 cat <<EOF
 SLURM_BIN=$slurm_bin
-LOGIN_NODES=euler.ethz.ch
-SSH_OPTS=-o BatchMode=yes -o ConnectTimeout=10
+LOGIN_NODES=
 PARTITION_MODE=auto
 SCONTROL_ACCOUNT=plain
 SQUEUE_ACCOUNT=plain

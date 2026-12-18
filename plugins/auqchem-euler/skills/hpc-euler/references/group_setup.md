@@ -5,23 +5,27 @@ Record each decision with its date and who made it. Members read this; the agent
 ## Decisions
 | Item | Decision | Date |
 |---|---|---|
-| Shared site.conf | `<group storage>/auqchem/site.conf` (members: `export AUQ_SITE_CONF=...`) | |
-| Software root `AUQ_SW` | `<group storage>/software` (group-owned, setgid, `umask 002`) | |
+| Claude service and ETH approval | which Claude service the group uses, and whether it is on ETH's list of approved external cloud services (decides whether non-public data may be shown to it) | |
+| Data classification per project | each project README states public / internal / confidential; default for unlabelled: internal | |
+| Production share | `<share_name>` (`es_...`) | |
+| Shared site.conf | `/cluster/project/<group>/auqchem/site.conf`; members: `export AUQ_SITE_CONF=...` | |
+| Software root `AUQ_SW` | `/cluster/project/<group>/software` (group-owned, setgid, `umask 002`) | |
 | Maintainers | OpenMolcas: `<name>`; SHARC: `<name>`; UKRmol+: `<name>`; Python envs: `<name>` | |
-| Account for production | `<account>` | |
-| Guard caps | BASE_ = `<cores>`, CAP_PCT = `<day>`, NIGHT_PCT = `<night>` per person | |
-| Where campaigns run | run dirs on scratch, project + ledger on group storage | |
-| AUQChem version | marketplace ref `<tag or commit>` | |
+| Guard caps | `BASE_<share>` = `<cores>`; per person CAP_PCT `<day>` / NIGHT_PCT `<night>`; the sum over people stays within what the group agreed | |
+| Where campaigns live | project, config, ledger: project storage; run dirs: scratch (finalize < 15 days); bulk results: work | |
+| AUQChem version | marketplace `ref` = `<tag or commit>` | |
 
 ## Onboarding a new member
-1. Claude Code installed where they will work (Euler login node or laptop); signed in with the group's Claude plan.
-2. `claude plugin marketplace add <org>/auqchem-group`, then install `auqchem@auqchem-group` and
-   `auqchem-euler@auqchem-group` (or open any group project repo whose `.claude/settings.json` lists them).
-3. In `~/.bashrc` on Euler: `export AUQ_SITE_CONF=<group storage>/auqchem/site.conf`.
-4. `mkdir -p ~/.auqchem/guard`, copy `templates/guard.conf.euler` there, set their caps from the table above.
-5. `$PY $AUQJOB doctor`, `$PY $AUQJOB selftest`, then the canary job (SKILL.md, setup step 4).
+1. ETH's AI-agent page read (docs.hpc.ethz.ch, "Using cloud based AI agents on/with Euler"); `ForwardAgent no` for Euler.
+2. Claude Code installed in their Euler home (user-level install), signed in with the group's Claude plan; any API
+   key in a `chmod 600` file in `$HOME`.
+3. `claude plugin marketplace add <org>/auqchem-group`, then install `auqchem@auqchem-group` and
+   `auqchem-euler@auqchem-group`, or open a group project whose `.claude/settings.json` lists them.
+4. `~/.bashrc`: `export AUQ_SITE_CONF=<shared site.conf>`; `~/.slurm/defaults`: `account=<share_name>`.
+5. `~/.auqchem/guard/guard.conf` from `templates/guard.conf.euler` with their caps.
+6. In a compute-node job: `$PY $AUQJOB doctor`, `$PY $AUQJOB selftest`; then the canary (SKILL.md).
 
 ## Updating AUQChem for the group
-- Upstream releases: read `docs/RELEASE_x.y.md`, move the `ref` in `.claude-plugin/marketplace.json`, run the
-  selftest on Euler, commit. Members: `claude plugin marketplace update auqchem-group`.
-- A running campaign keeps the version it started with (record it in the project's METHOD.md).
+- Read `docs/RELEASE_x.y.md` upstream, move the `ref` in `.claude-plugin/marketplace.json`, run the selftest on Euler
+  in a job, commit. Members: `claude plugin marketplace update auqchem-group`.
+- A running campaign keeps the version it started with (recorded in the project's METHOD.md).

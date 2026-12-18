@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # Euler header for an auqjob stage script: start from auqchem's templates/stage_array.slurm and put this block
 # right after its own header. auqjob passes -A, -c, --time, --hold and the tag; do NOT add #SBATCH -p here
-# (PARTITION_MODE=auto). Per-core memory and local disk are site-dependent [verify]:
-#SBATCH --mem-per-cpu=<MB>
-#SBATCH --tmp=<GB>G
+# (PARTITION_MODE=auto; "Don't specify partitions" [docs]). $TMPDIR exists only with --tmp (default 0) [docs]:
+#SBATCH --mem-per-cpu=<MB>                       # Euler's documented memory style; or the stage's mem= (--mem)
+#SBATCH --tmp=<GB>G                              # node-local SSD: 340 GB to 1.8 TB per node
 set -euo pipefail
 
 # A clean module environment: never rely on the submitting shell (hpc-s3df rule 8)
 module purge
-module load stack/<version>                      # [verify] module -t avail stack
+module load stack/2025-06                        # the stack the group build in REGISTRY.md was made with
 # module load <compiler> <mpi> <hdf5> ...        # only what the build in REGISTRY.md was linked against
 
 # Software from the group root (site.conf AUQ_SW); one registered build per code

@@ -4,24 +4,25 @@
 # Fill the <...> values from scripts/euler_discover.sh; every line marked [verify] needs its output.
 
 SLURM_BIN=<dir of sbatch>                    # [verify] discovery: "DRAFT site.conf"
-LOGIN_NODES=euler.ethz.ch                    # ssh mode only (agent on a laptop); key-based, non-interactive
-SSH_OPTS=-o BatchMode=yes -o ConnectTimeout=10
+# LOGIN_NODES stays EMPTY at ETH: an agent must not log in to Euler with your key (ETH AI-agent guidance).
+# auqjob therefore runs in local mode (Claude on Euler) or relay mode (Claude off Euler, you run commandNOW.sh).
+LOGIN_NODES=
 AUQ_SW=<group storage>/software              # [group] the ONE shared software root (hpc-s3df software_root.md)
 PY=<group storage>/software/python/<cpython-3.12...>/bin/python3.12   # standalone CPython under AUQ_SW
 RELAY_HINT=ssh euler.ethz.ch; cd <project>; ./commandNOW.sh
 
-# Euler routes jobs to a partition by --time; the share belongs to the account [verify: sinfo, my_share_info]
+# Euler: "Don't specify partitions" (routing by --time); shares are accounts, -A <share_name> [docs 2026-12-18]
 PARTITION_MODE=auto
 SCONTROL_ACCOUNT=plain
 SQUEUE_ACCOUNT=plain
-DEFAULT_ASSOC=<shareholder account>          # [verify] e.g. the es_... account from my_share_info
+DEFAULT_ASSOC=<share_name>                   # e.g. es_<group>; never 'public' for production unless agreed [group]
 
 MAX_ARRAY_INDEX=<MaxArraySize - 1>           # [verify] scontrol show config
 MAX_TIME_DEFAULT=<longest standard limit>    # [verify] sinfo -o '%P %l' (e.g. 5-00:00:00)
 TIME_FACTOR=1.5
 
-# Shareholder jobs are not preempted unless the QoS says so [verify: sacctmgr show qos ... preemptmode]
-PREEMPT_MODE_<shareholder account>=off
+# No preemption of share jobs documented [verify: sacctmgr show qos format=name,preemptmode]
+PREEMPT_MODE_<share_name>=off
 
 EXPORT_SCRUB=MOLCAS_MEM MOLCAS_THREADS OMP_NUM_THREADS MKL_NUM_THREADS OPENBLAS_NUM_THREADS PYTHONPATH PYTHONHOME PYTHONSTARTUP VIRTUAL_ENV CONDA_PREFIX LD_PRELOAD LMOD_FAMILY_COMPILER
 POLL_MAX_S=270

@@ -1,107 +1,134 @@
 ---
 name: hpc-euler
-description: Running AUQChem campaigns (OpenMolcas, SHARC, MCTDH-type engines, UKRmol+, PySCF) on the ETH Zurich Euler Slurm cluster. A companion to the auqchem plugin's hpc-s3df skill - every auqjob rule there applies; this skill gives the Euler side - the first-time site setup (read-only discovery script, site.conf with PARTITION_MODE=auto for wall-time partition routing, guard.conf with per-person caps of the group's shareholder share), where the agent runs (Euler login node, laptop over ssh, or relay), storage (home, scratch purge, group project/work, node-local $TMPDIR), the module stack versus the group software root, heterogeneous CPUs and the AVX-512 trap, compute-node internet through the ETH proxy, and stage-script headers for Euler. Use it for any task that mentions Euler, euler.ethz.ch, ETH cluster, shareholder accounts or es_ accounts, or that sets up, submits, monitors or fixes AUQChem jobs at ETH.
+description: Running AUQChem campaigns (OpenMolcas, SHARC, MCTDH-type engines, UKRmol+, PySCF) on the ETH Zurich Euler Slurm cluster, within ETH's rules for AI agents. A companion to the auqchem plugin's hpc-s3df skill - every auqjob rule there applies; this skill gives the Euler side - ETH's AI-agent policy (data classification, credentials, agent runs on Euler not with access to it, heavy work off login nodes), where Claude and the guard run (euler-tunnel batch job, login node, or git-only relay), the site settings (PARTITION_MODE=auto, shares as accounts, WAIT_OK_EXTRA=ReqNodeNotAvail, BASE_ caps on a fair-share account), storage (50 GB home, 15-day scratch purge on Lustre, group project/work, $TMPDIR only with --tmp), the module/Spack stacks versus the group software root, mixed AMD Zen2/Zen3/Zen4 nodes and the AVX-512 trap, and stage-script headers. Use it for any task that mentions Euler, euler.ethz.ch, ETH cluster, shares or es_ accounts, euler-tunnel, or that sets up, submits, monitors or fixes AUQChem jobs at ETH.
 ---
 # AUQChem on ETH Euler
 
-**Read first:** `auqchem:hpc-s3df` (the auqjob job layer and all cluster gates). This skill only gives the Euler
-deltas. The scientific gates are in `auqchem:qc-workflow`; per-code advice in the code skills. The `S3DF` in
-their names is where they were learned, not a limit: the code reads every site fact from `site.conf`.
+**Read with** `auqchem:hpc-s3df` (the auqjob job layer and all cluster gates). This skill gives only the Euler
+deltas; scientific gates are in `auqchem:qc-workflow`. "S3DF" in those skills is where the rules were learned, not a
+limit: auqjob reads every site fact from `site.conf`.
 
-**Status tags.** [verify] = a general Euler fact not yet checked for this group (settle it with the discovery script
-and write the answer into `references/euler_facts.md`); [group] = a decision for the group, not a site fact;
-[validated <date>] = checked on Euler by this group.
+**Status tags:** [docs <date>] = stated in the ETH HPC documentation (docs.hpc.ethz.ch) on that date;
+[verify] = not yet checked for this group (run the discovery script); [group] = a group decision
+([references/group_setup.md](references/group_setup.md)); [validated <date>] = held in a real run here.
 
-## Requirement: auqjob with `PARTITION_MODE`
-Euler's scheduler picks the partition from the requested wall time, and a shareholder share belongs to the account,
-not to an account@partition pair [verify]. auqjob handles that with `PARTITION_MODE=auto` in site.conf: associations
-are bare accounts, `sbatch` gets no `-p`, and the guard keeps one pool per account. Check that the installed auqchem
-has it before the first submission:
+## ETH's rules for AI agents come first [docs 2026-12-18, "Using cloud based AI agents on/with Euler"]
+These are hard limits for the agent, above any AUQChem default:
+1. **Data classification decides whether Claude may see it.** Only *public* data may go to general cloud AI
+   services. Internal and confidential data (unpublished drafts, routine lab data, **unpublished research results**,
+   NDA or industry code) only to services on ETH's list of approved external cloud services. Unlabelled data counts as
+   at least internal. Before reading project data, check the project's classification in its README/METHOD.md. If it is
+   missing or not cleared [group], ask the user; never assume "public".
+2. **Never touch credentials.** No ETH password, verification code or private SSH key in the chat, in a terminal the
+   agent drives, or in a file it can read. If a command asks for a password (ssh, git, sudo), stop and tell the user
+   to run it in their own terminal. Never read `~/.ssh/id_*`. AI API keys live in a `chmod 600` file in `$HOME`, never
+   in `/cluster/project`, `/cluster/work`, `/cluster/scratch` or Git.
+3. **The agent runs on Euler, not with access to Euler.** The user logs in (`ssh -a`, `ForwardAgent no`) and starts
+   Claude inside that session. auqjob's `ssh` mode (an agent on a laptop using the user's key) is **not used at
+   ETH**: `LOGIN_NODES` stays empty in site.conf.
+4. **Heavy work goes to a compute node.** Chat, edits, job scripts and `sbatch` are fine on a login node. Test
+   suites (`auqjob selftest`, `tests/run_all.sh`), compiling, debugging runs, several agents in parallel: in an
+   interactive or batch job.
+5. **Colleagues' files:** never open another person's or partner's files in shared group storage without their
+   explicit permission. Start Claude in the project directory, never in `$HOME` or the root of group storage.
+6. **Command confirmation stays on.** No permission-bypass modes on Euler; destructive or shared-resource actions go
+   through the user (hpc-s3df: commandNOW, never route around a refusal).
+7. **No runaway submissions.** ETH names loops that submit thousands of jobs or keep resubmitting failures. auqjob's
+   held submission, duplicate check, guard and "deterministic failures are not resubmitted" are the defence. Never
+   bypass them with plain `sbatch` loops.
+8. **When something goes wrong:** stop the agent, `scancel` the affected jobs, keep shell history and logs, and tell
+   the user to report it (supervisor; ETH IT security for data leaks). Never clean up the evidence.
+
+## Where Claude, the guard and the tests run
+| Setup | auqjob mode | When |
+|---|---|---|
+| Claude in `tmux` **inside a batch job** started with `euler-tunnel` (compute node; `module load eth_proxy` before starting Claude) | `local` | operating a campaign: long sessions, heavy checks allowed [docs] |
+| Claude on a **login node**, briefly | `local` | planning, editing, submitting. tmux here is lost on reconnect: 50 nodes behind a load balancer [docs] |
+| Claude **off Euler** on a Git copy of the project; the user pulls and runs `commandNOW.sh` on Euler | `relay` | ETH's safest option; analysis and inputs, slow for live operation [docs] |
+
+- Slurm commands work from inside a job on Euler (`srun sbatch --wrap=...` is documented) [docs], so the
+  euler-tunnel session runs auqjob in `local` mode [verify with `auqjob doctor` inside the job].
+- **The guard** (`auqjob guard start`) is a light long-running loop. Run it in the same euler-tunnel job as Claude,
+  or in its own 1-core batch job, never as a forgotten process on a login node. It stops when that job ends:
+  `auqjob status` then shows `GUARD-DOWN`, and new submissions wait held until it restarts (safe by design).
+- `$PY $AUQJOB selftest` and builds: `srun --pty --cpus-per-task=4 --mem-per-cpu=4G --time=01:00:00 bash` first.
+
+## Site settings (templates/site.conf.euler, templates/guard.conf.euler)
+- **Partitions: never name them** ("Don't specify partitions" [docs]). Slurm routes by `--time`, so
+  `PARTITION_MODE=auto` with `SQUEUE_ACCOUNT=plain`, `SCONTROL_ACCOUNT=plain`. Needs an auqchem build with that option
+  (check below).
+- **Accounts are shares** (`-A <share_name>`, e.g. `es_<group>`; `public` is open to all ETH members) [docs]:
+  `DEFAULT_ASSOC=<share>`. Also set `account=<share>` in `~/.slurm/defaults` for jobs outside auqjob [docs].
+- **Fair share, no hard cap:** a share may use far more than its size at peaks if the average stays fair [docs].
+  The guard finds no `GrpTRES` limit to read, so `BASE_<share>=<cores>` is **required** [group]; without it the guard
+  releases nothing (F22: an unknown limit never means "no limit").
+- **`ReqNodeNotAvail, UnavailableNodes:...` only means queued** on Euler ("No user action is required; just patience"
+  [docs]). auqjob would re-hold and avoid such jobs: set `WAIT_OK_EXTRA=ReqNodeNotAvail` in guard.conf.
+- **Jobs inherit the submitting shell's environment** [docs]: auqjob's `EXPORT_SCRUB` plus `module purge` in every
+  stage script.
+- Default wall time is 1 h [docs]; auqjob always sets `-t` from the budget. The longest limit -> `MAX_TIME_DEFAULT`
+  [verify: `sinfo -o '%P %l'`]. MaxArraySize -> `MAX_ARRAY_INDEX` [verify].
+- Preemption of share jobs: none documented; `PREEMPT_MODE_<share>=off` [verify: `sacctmgr show qos`].
+- Memory: Euler documents `--mem-per-cpu` [docs]; a stage's `mem=` gives `--mem` per node. Pick one style per stage;
+  check `ReqMem`/`MaxRSS` in the canary [verify].
+- Useful in audits: `myjobs -j <id>` (readable job summary) and `get_inefficient_jobs` (over-requested CPU/RAM) [docs].
+
+Check that the installed auqchem has the Euler options before the first submission:
 
 ```bash
-grep -q PARTITION_MODE "$(dirname "$(dirname "$AUQJOB")")/auqjob/siteconf.py" && echo ok || echo "auqchem too old"
+grep -q PARTITION_MODE "$AUQJOB_DIR/auqjob/siteconf.py" && grep -q WAIT_OK_EXTRA "$AUQJOB_DIR/auqjob/guard.py" && echo ok
 ```
 
-(`$AUQJOB` = `<plugin>/skills/hpc-s3df/scripts/auqjob/bin/auqjob`.) Without it, give every stage an explicit
-`assoc = <account>@<partition>`, set `ASSOCS` per partition in guard.conf, and tell the user the guard then caps each
-partition separately, not the account as a whole.
+(`$AUQJOB_DIR` = `<auqchem plugin>/skills/hpc-s3df/scripts/auqjob`.) If not: stop and tell the user. The group
+marketplace must point at a version that has them (README of the group repo).
 
-## First-time setup (once per person; steps 1-2 once per group)
-1. **Discover** on an Euler login node: `bash <this skill>/scripts/euler_discover.sh > euler_facts_$(date +%F).txt`.
-   It is read-only: Slurm config, partitions and time limits, your accounts and QoS, preemption, MaxArraySize, node
-   features and CPU flags, quotas, the module stack, Python. Its last section is a draft site.conf. Copy what it found
-   into `references/euler_facts.md` (one maintainer, via the group repo) and mark those lines [validated <date>].
-2. **Group decisions** [group], recorded in `references/group_setup.md`:
-   - the shared `site.conf` (one file, `AUQ_SITE_CONF=` pointing at it from everyone's shell profile);
-   - the group software root `AUQ_SW` (one shared tree, not one per person; see below);
-   - the per-person core caps for the guard (`BASE_<account>` = the cores the group may use, `CAP_PCT` per person).
-3. **Per person:** `AUQ_HOME=~/.auqchem` (guard state; small), `guard.conf` from `templates/guard.conf.euler`,
-   then `$PY $AUQJOB doctor` and `$PY $AUQJOB selftest` (mock Slurm, ~1 min, no jobs).
-4. **Canary** (once per person and account): a held 1-core, 5-minute job through `auqjob submit`, read back with
-   `squeue`, released by the guard, finished, gate PASS. hpc-s3df's live canaries list the rest.
-
-## Where the agent runs (the access mode follows)
-- **Claude Code on an Euler login node** -> auqjob `local` mode. Simplest. Keep interactive use light (login nodes
-  are shared [verify the login-node rules]); start the guard detached with `auqjob guard start`, never from the chat
-  (it dies with the chat). Use `tmux` so a dropped ssh connection does not kill the session.
-- **Claude Code on your laptop**, project files synced or on a mounted Euler path -> `ssh` mode:
-  `LOGIN_NODES=euler.ethz.ch`, an ssh key the agent can use non-interactively (`BatchMode=yes`) and, from outside the
-  ETH network, the VPN [verify]. If ssh asks for anything interactive, auqjob falls back to relay.
-- **A cloud Claude session** (claude.ai/code) -> `relay` mode: the agent writes `commandNOW.sh`, a person runs it on
-  Euler. Fine for analysis and planning; slow for operating a live campaign.
-
-## Accounts, partitions, wall time [verify all]
-- Shareholder accounts: `my_share_info` (Euler helper) or `sacctmgr show assoc user=$USER format=account,qos`.
-  Write the account into `DEFAULT_ASSOC=<account>` (no `@partition` with `PARTITION_MODE=auto`).
-- Partitions follow `--time`; the longest standard limit sets `MAX_TIME_DEFAULT`. auqjob clamps the budgeted time
-  (`est_h x TIME_FACTOR`) to it, so long PT2 stages need a cost test and checkpointed restarts, not a longer limit.
-- Shareholder jobs are normally not preempted: `PREEMPT_MODE_<account>=off` unless `sacctmgr show qos` says otherwise.
-  Then `restart = none` stages may go anywhere; keep the restart classes anyway (they decide resubmission).
-- There is usually no `GrpTRES` CPU limit on a shareholder account (fair share instead). The guard then has no limit
-  to read and **must** get `BASE_<account>=<cores>` in guard.conf; without it, it releases nothing there (by design, F22).
-- MaxArraySize: from `scontrol show config`; `MAX_ARRAY_INDEX` = MaxArraySize - 1.
-
-## Storage [verify sizes and purge rules with the discovery script]
-| Area | Use for | Never for |
+## Storage [docs 2026-12-18]
+| Area | Size / rules | AUQChem use |
 |---|---|---|
-| `$HOME` (small quota) | `~/.auqchem` (site link, guard state), dotfiles | software, caches, run data |
-| `/cluster/scratch/$USER` (large, old files purged) | live run directories of a campaign | anything you need after the purge window; software |
-| group `/cluster/project/<group>` or `/cluster/work/<group>` (shareholder storage) | `AUQ_SW` software root, finished/archived projects, shared site.conf | per-step scratch I/O |
-| `$TMPDIR` inside a job (node-local) | OpenMolcas `WorkDir`, SHARC QM scratch | results (gone at job end: copy back) |
+| `$HOME` `/cluster/home/$USER` | 50 GB, 500k files; snapshots + nightly backup | `~/.auqchem` (guard state), Claude Code itself, dotfiles. No software builds, no caches |
+| `$SCRATCH` `/cluster/scratch/$USER` (Lustre) | 2.5 TB, 1M files; **files older than 15 days deleted**; no backup | live campaign run directories with large files |
+| `/cluster/project/<group>` (NFS) | share-dependent; snapshots, backups, never purged | `AUQ_SW` software root [group], shared `site.conf`, project trees, ledgers, finalized results |
+| `/cluster/work/<group>` (Lustre) | share-dependent; backups, never purged | large results and archives; regenerable data under a `nobackup/` folder |
+| `$TMPDIR` (node-local SSD) | **0 unless the job asks `--tmp=<size>`**; 340 GB to 1.8 TB per node; deleted at job end | OpenMolcas `WorkDir`, SHARC QM scratch, anything with many small files |
 
-- OpenMolcas `WorkDir` on `$TMPDIR` (hpc-s3df rule 14). Request local disk if the site needs it (`--tmp=` [verify]).
-- A campaign on scratch must finalize (`auqjob finalize`) into group storage before the purge window ends. Put the
-  date into PROGRESS.md.
-- Package caches (`conda`, `uv`, `pip`) go to `$AUQ_SW/cache/`, never to `$HOME` (hpc-s3df software_root.md).
+- **Never change file timestamps to dodge the scratch purge.** ETH treats it as an account offence (scratch rules,
+  rule 3) [docs]. Instead: inputs, `config/`, the ledger and `logs/` live in group storage. Run directories on scratch
+  are finalized (`auqjob finalize`) to group storage within 15 days. PROGRESS.md records the purge date of each wave.
+- Lustre scratch is slow for many small files [docs]: per-task scratch on `$TMPDIR` (hpc-s3df rule 14), copy back.
+- Shared group storage: `umask 002` and group-owned folders for shared trees. Private projects stay private.
 
-## Software: module stack or the group root
-- Euler ships a module stack (`module load stack/<version>`, then compilers, MPI, Python [verify names]).
-  `module spider openmolcas` may find a site build; use it only if it is the version and variant the skills assume
-  (OpenMolcas v26.06 with MKL ILP64 and HDF5; the CRPR patch, if needed, still requires a group build).
-- Otherwise build once into the **group** root `AUQ_SW` with the recipes of the code skills and
-  hpc-s3df `software_root.md`. Deviation from that file [group]: the root is shared by the group, not per person.
-  One maintainer per code; `umask 002`, a group-owned directory with the setgid bit, `REGISTRY.md` updated in the same
-  change; users never write into another person's build.
-- Stage scripts load modules explicitly (no reliance on the login shell): `templates/stage_header.euler.slurm`.
-- **Heterogeneous CPUs** [verify with `sinfo -o "%f"`]: Euler mixes CPU generations. A build for AVX-512 (or a conda
-  package built for x86-64-v4) raises SIGILL on nodes without it (the pyscf skill's trap). Build for the oldest
-  target in use, or pin stages to one CPU type with `--constraint` (stage `sbatch = --constraint=...`), and record
-  the target in REGISTRY.md.
-- **Internet from compute nodes** goes through the ETH proxy (`module load eth_proxy` [verify]). Install and
-  download on the login node; jobs should not need the network.
+## Software [docs 2026-12-18]
+- Stacks: `module load stack/2025-06` (modules + Spack; gcc 8/12/14, oneAPI, aocc), `stack/2024-06`. The 2026-06
+  stack is Spack-only: `. /cluster/software/stacks/2026-06/setup-env.sh` (gcc 15, OpenMPI 5, Python 3.14). No stack
+  is loaded at login. Avoid the OpenMPI 4.1.6 of stack 2024-04 on Euler IX nodes (documented bug; use 2024-06).
+- Site modules `openmolcas/25.02` and `sharc/3.0.2`, `sharc/4.0` exist but are **not** the builds AUQChem validated
+  (OpenMolcas v26.06 with MKL ILP64 and the CRPR patch; SHARC 4.1 with `patches/sharc/`). Build those once into the
+  group root `AUQ_SW` with the code skills' recipes and hpc-s3df `software_root.md`. Deviation [group]: the root is
+  shared by the group, one maintainer per code, `REGISTRY.md` updated with every build.
+- `PY=` in site.conf: a standalone CPython under `AUQ_SW` (uv), so jobs need no module for auqjob itself.
+- **CPUs:** compute nodes are AMD EPYC 7742/7H12 (Zen2), 7763 (Zen3) and 9654 (Zen4, Euler IX, AVX-512); login nodes
+  are Intel Xeon E3 [docs]. So:
+  - build on a compute node (policy, rule 4) with an explicit target, e.g. `-march=znver2`, which runs on every
+    current node; never `-march=native` on a login node;
+  - an AVX-512 (x86-64-v4) binary or conda package raises SIGILL on Zen2/Zen3 nodes: the pyscf skill's milano trap;
+  - Euler advises against requesting CPU types unless needed [docs]. Pin a stage to Zen4 only for a measured gain,
+    with the feature name from `sinfo -o "%f"` [verify].
+- Compute nodes reach the internet only through `module load eth_proxy` [docs]. Install on login or interactive
+  nodes; production jobs must not need the network.
 
-## Euler pitfalls (add each confirmed one with its date)
-- Scratch purge removes inputs of a long campaign that were not touched [verify window]: keep inputs and the ledger in
-  group storage, run directories on scratch.
-- A job without `-A` lands on the default account, which may not be the share you mean: always `DEFAULT_ASSOC`.
-- Memory: Euler may enforce per-core memory (`--mem-per-cpu`) [verify]; auqjob's stage `mem=` sets `--mem` (per node).
-  Check one job's `sacct -j <id> -o ReqMem,MaxRSS` in the canary.
-- Several people, one share: each person's guard caps only that person. The group cap is the sum of `BASE x PCT` over
-  people; agree on it ([group]) instead of relying on fair share alone.
+## First-time setup
+1. **Discover** (maintainer, on a login node, read-only): `bash scripts/euler_discover.sh > euler_facts_<date>.txt`;
+   copy the results into [references/euler_facts.md](references/euler_facts.md) with [validated <date>].
+2. **Group decisions** [group] in `references/group_setup.md`: data classification and the approved-service status of
+   the Claude service in use; the share; `AUQ_SW`; shared site.conf path; per-person caps.
+3. **Per person:** `export AUQ_SITE_CONF=<shared site.conf>` in `~/.bashrc`; `~/.auqchem/guard/guard.conf` from
+   `templates/guard.conf.euler`; in a compute-node job: `$PY $AUQJOB doctor` and `$PY $AUQJOB selftest`.
+4. **Canary** per person and share: a held 1-core, 5-minute stage via `auqjob submit`. The guard releases it, it runs,
+   gate PASS. Check `myjobs -j <id>`, `sacct -j <id> -o ReqMem,MaxRSS,Partition`.
 
 ## References and files
-- [references/euler_facts.md](references/euler_facts.md): the Euler facts, each with its status; filled from the discovery script.
-- [references/group_setup.md](references/group_setup.md): group decisions (paths, caps, maintainers), onboarding a new member.
+- [references/euler_facts.md](references/euler_facts.md): every Euler fact with its source and status.
+- [references/group_setup.md](references/group_setup.md): group decisions, onboarding, updating.
 - [scripts/euler_discover.sh](scripts/euler_discover.sh): read-only fact collection with a draft site.conf.
 - [templates/site.conf.euler](templates/site.conf.euler), [templates/guard.conf.euler](templates/guard.conf.euler),
   [templates/stage_header.euler.slurm](templates/stage_header.euler.slurm).
