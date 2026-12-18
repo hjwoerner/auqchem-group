@@ -9,11 +9,11 @@
   "plugins": [
     {
       "name": "auqchem",
-      "description": "AUQChem skill tree, tools and the auqjob Slurm job layer. Pinned to an upstream release; move the ref deliberately (see README).",
+      "description": "AUQChem skill tree, tools and the auqjob Slurm job layer, from the group fork: newest upstream release plus the Euler site options, synced weekly and tested before publishing.",
       "source": {
         "source": "github",
-        "repo": "fedefirefox/AUQChem",
-        "ref": "v1.5.3"
+        "repo": "hjwoerner/AUQChem",
+        "ref": "euler"
       }
     },
     {

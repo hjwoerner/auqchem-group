@@ -3,7 +3,7 @@
     "auqchem-group": {
       "source": {
         "source": "github",
-        "repo": "<org>/auqchem-group"
+        "repo": "hjwoerner/auqchem-group"
       }
     }
   },

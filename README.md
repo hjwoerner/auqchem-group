@@ -19,7 +19,7 @@ ETH's HPC documentation ("Using cloud based AI agents on/with Euler") sets limit
 
 ## Install (each member, once)
 ```bash
-claude plugin marketplace add <org>/auqchem-group
+claude plugin marketplace add hjwoerner/auqchem-group
 ```
 ```bash
 claude plugin install auqchem@auqchem-group
@@ -45,14 +45,21 @@ Get updates with `claude plugin marketplace update auqchem-group`.
 3. Each person follows "Onboarding a new member" in the same file. Then ask Claude *"set me up for AUQChem on
    Euler"*, and the `hpc-euler` skill walks through it.
 
-## Status
-- **Two small `auqjob` changes** are needed for Euler. They are on branch `euler-site-options` of AUQChem
-  (based on v1.5.3; all 96 job-layer tests pass, 9 of them new):
-  - `PARTITION_MODE=auto`: Euler picks the partition from the wall time, and the share belongs to the account.
-  - `WAIT_OK_EXTRA`: on Euler, `ReqNodeNotAvail` only means "queued", not "blocked".
+## How upgrades reach the group
+- `auqchem` comes from the group fork [hjwoerner/AUQChem](https://github.com/hjwoerner/AUQChem), branch `euler`. It is
+  the newest upstream release plus our Euler site options (`PARTITION_MODE=auto`, `WAIT_OK_EXTRA`).
+- Every Monday the fork's `sync-upstream` workflow:
+  - checks fedefirefox/AUQChem for a new release tag;
+  - replays our commits onto it;
+  - runs upstream's own checks and all self-tests;
+  - only then updates `euler` and tags `vX.Y.Z-euler`.
+- If something needs a person (a conflict, a failing test), `euler` stays on the last good version and the fork gets
+  an issue labelled `upstream-sync`.
+- Members pick up new versions with `claude plugin marketplace update auqchem-group`. For a long campaign, record
+  the `vX.Y.Z-euler` tag it started with in the project's METHOD.md.
+- Once upstream merges our two auqjob changes (proposed as a pull request), the sync drops our copies automatically
+  and the fork carries only the sync workflow.
 
-  Until upstream releases them, point the `auqchem` entry in `.claude-plugin/marketplace.json` at a fork with that
-  branch (`"repo": "<org>/AUQChem", "ref": "euler-site-options"`). Then return to an upstream tag. The `hpc-euler`
-  skill checks for both options before the first submission.
-- **Euler facts** are tagged `[docs 2026-12-18]` (read in docs.hpc.ethz.ch) or `[verify]` (needs the discovery
-  run: longest wall time, MaxArraySize, share limits, quotas, node feature names).
+## Status
+- Euler facts are tagged `[docs 2026-12-18]` (read in docs.hpc.ethz.ch) or `[verify]` (needs the discovery run:
+  longest wall time, MaxArraySize, share limits, quotas, node feature names).

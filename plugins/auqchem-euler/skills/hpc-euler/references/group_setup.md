@@ -19,13 +19,15 @@ Record each decision with its date and who made it. Members read this; the agent
 1. ETH's AI-agent page read (docs.hpc.ethz.ch, "Using cloud based AI agents on/with Euler"); `ForwardAgent no` for Euler.
 2. Claude Code installed in their Euler home (user-level install), signed in with the group's Claude plan; any API
    key in a `chmod 600` file in `$HOME`.
-3. `claude plugin marketplace add <org>/auqchem-group`, then install `auqchem@auqchem-group` and
+3. `claude plugin marketplace add hjwoerner/auqchem-group`, then install `auqchem@auqchem-group` and
    `auqchem-euler@auqchem-group`, or open a group project whose `.claude/settings.json` lists them.
 4. `~/.bashrc`: `export AUQ_SITE_CONF=<shared site.conf>`; `~/.slurm/defaults`: `account=<share_name>`.
 5. `~/.auqchem/guard/guard.conf` from `templates/guard.conf.euler` with their caps.
 6. In a compute-node job: `$PY $AUQJOB doctor`, `$PY $AUQJOB selftest`; then the canary (SKILL.md).
 
 ## Updating AUQChem for the group
-- Read `docs/RELEASE_x.y.md` upstream, move the `ref` in `.claude-plugin/marketplace.json`, run the selftest on Euler
-  in a job, commit. Members: `claude plugin marketplace update auqchem-group`.
+- Automatic: the fork's weekly `sync-upstream` workflow moves branch `euler` (and tags `vX.Y.Z-euler`) once upstream's
+  checks and all self-tests pass. An `upstream-sync` issue in the fork means a person must resolve it.
+- After a new `-euler` tag: read upstream's `docs/RELEASE_x.y.md`, run `auqjob selftest` on Euler in a job, tell the
+  group. Members: `claude plugin marketplace update auqchem-group`.
 - A running campaign keeps the version it started with (recorded in the project's METHOD.md).
