@@ -68,10 +68,11 @@ cp "$BUILD_TMP/patched.log" "$PA/build_driver.log"
 log "patched sharc.x: $(sha1sum "$PA/bin/sharc.x" | cut -c1-12)  patches: $(grep -v '^#' "$PA/PATCHES" | tr '\n' ' ')"
 
 # 3. wfoverlap (ASCII reader: OpenMolcas files go through SHARC_MOLCAS, no COLUMBUS libs), MKL ILP64 + OpenMP
+MKLLIB=$MKLROOT/lib/intel64; [[ -d $MKLLIB ]] || MKLLIB=$MKLROOT/lib   # PATCH 2026-12-18: system MKL 2023.2 layout
 ( cd "$PA/wfoverlap/source"
   make wfoverlap_ascii.x FC=gfortran \
     FCFLAGS="-O2 -cpp -ffree-line-length-none -fdefault-integer-8 -fopenmp -DEXTBLAS $CPUFLAGS" \
-    LALIB="-L$MKLROOT/lib -Wl,-rpath,$MKLROOT/lib -lmkl_gf_ilp64 -lmkl_gnu_thread -lmkl_core -lgomp -lpthread -lm -ldl"
+    LALIB="-L$MKLLIB -Wl,-rpath,$MKLLIB -lmkl_gf_ilp64 -lmkl_gnu_thread -lmkl_core -lgomp -lpthread -lm -ldl"
 ) > "$PA/wfoverlap_build.log" 2>&1 || { tail -n 30 "$PA/wfoverlap_build.log"; die "wfoverlap build failed"; }
 ln -sfn "$PA/bin/wfoverlap_ascii.x" "$UP/bin/wfoverlap.x"
 log "wfoverlap: $PA/bin/wfoverlap_ascii.x (linked as $UP/bin/wfoverlap.x)"

@@ -20,6 +20,9 @@ log "AUQ_SW=$AUQ_SW  python $PYVER  build space $BUILD_TMP"
 # Network: compute nodes reach the internet only through the ETH proxy module [docs]
 if [[ ${NO_MODULES:-0} != 1 && -n ${SLURM_JOB_ID:-} ]]; then set +u; module load eth_proxy; set -u; fi
 
+# PATCH (pilot 2026-12-18): system python3 on Euler lacks ensurepip -> bootstrap uv with the stack Python
+if [[ ${NO_MODULES:-0} != 1 && -n ${SLURM_JOB_ID:-} ]]; then set +u; module load stack/2025-06 python/3.13.0; set -u; fi
+
 # 1. uv, bootstrapped into the build space with the system Python (3.10 on Euler; no uv/conda there)
 python3 -m venv "$BUILD_TMP/boot"
 "$BUILD_TMP/boot/bin/pip" install -q --upgrade pip uv

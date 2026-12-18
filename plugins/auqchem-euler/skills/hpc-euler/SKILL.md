@@ -55,8 +55,9 @@ These are hard limits for the agent, above any AUQChem default:
 
 ## Site settings (templates/site.conf.euler, templates/guard.conf.euler)
 - **Partitions: never name them** ("Don't specify partitions" [docs]). Slurm routes by `--time`, so
-  `PARTITION_MODE=auto` with `SQUEUE_ACCOUNT=plain`, `SCONTROL_ACCOUNT=plain`. Needs an auqchem build with that option
-  (check below).
+  `PARTITION_MODE=auto` with `SQUEUE_ACCOUNT=share`, `SCONTROL_ACCOUNT=plain`. Euler shows a job submitted with
+  `-A es_x` as account `normal/es_x` (QOS `es_x/normal/4`) and refuses QOS updates; `share` keys it by `es_x`
+  [validated 2026-12-18, canary]. Needs an auqchem build with these options (check below).
 - **Accounts are shares** (`-A <share_name>`, e.g. `es_<group>`; `public` is open to all ETH members) [docs]:
   `DEFAULT_ASSOC=<share>`. Also set `account=<share>` in `~/.slurm/defaults` for jobs outside auqjob [docs].
 - **Fair share, no hard cap:** a share may use far more than its size at peaks if the average stays fair [docs].
@@ -69,14 +70,15 @@ These are hard limits for the agent, above any AUQChem default:
 - Default wall time is 1 h [docs]; auqjob always sets `-t` from the budget. The longest limit -> `MAX_TIME_DEFAULT`
   [verify: `sinfo -o '%P %l'`]. MaxArraySize -> `MAX_ARRAY_INDEX` [verify].
 - Preemption of share jobs: none documented; `PREEMPT_MODE_<share>=off` [verify: `sacctmgr show qos`].
-- Memory: Euler documents `--mem-per-cpu` [docs]; a stage's `mem=` gives `--mem` per node. Pick one style per stage;
-  check `ReqMem`/`MaxRSS` in the canary [verify].
+- Memory: Euler's cli_filter **rejects `--mem`** ("Requesting memory by node is not supported") [validated 2026-12-18,
+  canary]: never use a stage's `mem=`; put `sbatch = --mem-per-cpu=<size>` in the stage. Check `ReqMem`/`MaxRSS` in the canary.
 - Useful in audits: `myjobs -j <id>` (readable job summary) and `get_inefficient_jobs` (over-requested CPU/RAM) [docs].
 
 Check that the installed auqchem has the Euler options before the first submission:
 
 ```bash
-grep -q PARTITION_MODE "$AUQJOB_DIR/auqjob/siteconf.py" && grep -q WAIT_OK_EXTRA "$AUQJOB_DIR/auqjob/guard.py" && echo ok
+grep -q PARTITION_MODE "$AUQJOB_DIR/auqjob/siteconf.py" && grep -q WAIT_OK_EXTRA "$AUQJOB_DIR/auqjob/guard.py" &&
+  grep -q '"share"' "$AUQJOB_DIR/auqjob/slurm.py" && echo ok
 ```
 
 (`$AUQJOB_DIR` = `<auqchem plugin>/skills/hpc-s3df/scripts/auqjob`.) If not: stop and tell the user. The group
@@ -133,8 +135,9 @@ never overwrites a versioned folder, registers its result in `$AUQ_SW/REGISTRY.m
 | `jobs/build_openmolcas.sh` | OpenMolcas b65003763, MKL ILP64 + OpenMP + HDF5 → `openmolcas/v26.06-mkl-omp` (`MOLCAS=`) and `-crpr` (CRPR patch); `pymolcas verify standard:000,003` | 16 cores, 8 h (≈ 10 min on 4 cores off Euler) |
 | `jobs/build_sharc.sh` | SHARC 4.1 ec7ae737 → `sharc/4.1` (`SHARC=`), patched `sharc/4.1-patched` (`SHARC_X=`), `wfoverlap_ascii.x`, `envs/sharc-4.1`; LVC_overlap test | 8 cores, 2 h |
 | `jobs/setup_canary.sh` | copies `canary/` to `~/auqchem/canary` with your share and prints the canary steps | login node, copy only |
-- Modules: `EULER_STACK` (default `stack/2025-06`) and `EULER_MODULES` (default `gcc cmake hdf5 intel-oneapi-mkl
-  openblas fftw`) [verify the names with `module avail` under the stack]. Network inside the jobs: `eth_proxy`.
+- Modules: `EULER_STACK` (default `stack/2025-06`) and `EULER_MODULES` (default `gcc/12.2.0 cmake hdf5/1.12.3 openblas
+  openmpi/4.1.7 fftw/3.3.10-7ychwvk`; stack/2025-06 has no MKL module, so `MKLROOT` defaults to the system MKL 2023.2
+  under `/cluster/software/commercial/intel`) [validated 2026-12-18, setup jobs PASS]. Network inside the jobs: `eth_proxy`.
 - `pymolcas verify` needs the group name: `verify 000 003` runs **no** test and still reports success; the job runs
   `standard:000,003` and reads `build/test/result`.
 - The LVC test passes on: all 61 steps, step-0 Etot equal to SHARC's reference, Etot window < 0.05 eV. Later steps
@@ -154,8 +157,9 @@ never overwrites a versioned folder, registers its result in `$AUQ_SW/REGISTRY.m
 5. **Canary** per person and share: `bash jobs/setup_canary.sh`, then the steps it prints: a held 1-core, ~2-minute
    stage via `auqjob submit`. The guard releases it, it runs,
    gate PASS. Check `myjobs -j <id>`, `sacct -j <id> -o ReqMem,MaxRSS,Partition`, and while it runs
-   `squeue -j <id> -o '%a %P'`: the account must print as the plain `<share>` in `ASSOCS`. A `<partition>/<share>`
-   form there means the guard cannot match the job to its pool: stop and report it before any campaign.
+   `squeue -j <id> -o '%a %P'`: Euler prints `normal/<share>`; with `SQUEUE_ACCOUNT=share` the guard log must show
+   `act=release ... to=<share>` with no `MOVE-FAILED`. A move or a job the guard leaves held means it cannot match
+   the job to its pool: stop and report it before any campaign.
 
 ## References and files
 - [references/euler_facts.md](references/euler_facts.md): every Euler fact with its source and status.
