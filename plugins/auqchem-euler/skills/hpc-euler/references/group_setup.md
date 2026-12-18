@@ -5,7 +5,7 @@ Record each decision with its date and who made it. Members read this; the agent
 ## Decisions
 | Item | Decision | Date |
 |---|---|---|
-| Claude service and ETH approval | which Claude service the group uses, and whether it is on ETH's list of approved external cloud services (decides whether non-public data may be shown to it) | |
+| Claude service and ETH approval | Not confirmed as on ETH's list of approved external cloud services: **public data only** until confirmed (unpublished results stay off-limits to Claude) | 2026-12-18 |
 | Data classification per project | each project README states public / internal / confidential; default for unlabelled: internal | |
 | Production share | `<share_name>` (`es_...`) | |
 | Shared site.conf | `/cluster/project/<group>/auqchem/site.conf`; members: `export AUQ_SITE_CONF=...` | |
