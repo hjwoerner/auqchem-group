@@ -8,7 +8,11 @@ SLURM_BIN=<dir of sbatch>                    # [verify] discovery: "DRAFT site.c
 # auqjob therefore runs in local mode (Claude on Euler) or relay mode (Claude off Euler, you run commandNOW.sh).
 LOGIN_NODES=
 AUQ_SW=<group storage>/software              # [group] the ONE shared software root (hpc-s3df software_root.md)
-PY=<group storage>/software/python/<cpython-3.12...>/bin/python3.12   # standalone CPython under AUQ_SW
+# Absolute paths only: values are read literally (no ~, no $HOME). jobs/build_*.sh fill these four in.
+PY=<set by jobs/build_python.sh>               # standalone CPython under AUQ_SW
+MOLCAS=<set by jobs/build_openmolcas.sh>       # $AUQ_SW/openmolcas/v26.06-mkl-omp/build
+SHARC=<set by jobs/build_sharc.sh>             # $AUQ_SW/sharc/4.1/bin
+SHARC_X=<set by jobs/build_sharc.sh>           # $AUQ_SW/sharc/4.1-patched/bin/sharc.x
 RELAY_HINT=ssh euler.ethz.ch; cd <project>; ./commandNOW.sh
 
 # Euler: "Don't specify partitions" (routing by --time); shares are accounts, -A <share_name> [docs 2026-12-18]

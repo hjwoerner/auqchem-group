@@ -112,22 +112,47 @@ marketplace must point at a version that has them (README of the group repo).
 - `PY=` in site.conf: a standalone CPython under `AUQ_SW` (uv), so jobs need no module for auqjob itself.
 - **CPUs:** compute nodes are AMD EPYC 7742/7H12 (Zen2), 7763 (Zen3) and 9654 (Zen4, Euler IX, AVX-512); login nodes
   are Intel Xeon E3 [docs]. So:
-  - build on a compute node (policy, rule 4) with an explicit target, e.g. `-march=znver2`, which runs on every
-    current node; never `-march=native` on a login node;
+  - build on a compute node (policy, rule 4) with an explicit target: `-march=x86-64-v3 -mtune=znver3` (AVX2/FMA)
+    runs on every compute node and on the Intel login nodes. Not `-march=znver2`: it lets gcc use AMD-only
+    instructions (SSE4a, ...) that crash on the Intel login nodes. Never `-march=native`, never AVX-512;
   - an AVX-512 (x86-64-v4) binary or conda package raises SIGILL on Zen2/Zen3 nodes: the pyscf skill's milano trap;
   - Euler advises against requesting CPU types unless needed [docs]. Pin a stage to Zen4 only for a measured gain,
     with the feature name from `sinfo -o "%f"` [verify].
 - Compute nodes reach the internet only through `module load eth_proxy` [docs]. Install on login or interactive
   nodes; production jobs must not need the network.
 
+## Setup jobs (jobs/) [tested off Euler 2026-12-18: full builds + tests with gcc 13, MKL 2025, OpenBLAS, FFTW; on Euler: verify]
+Each is a batch script (`#SBATCH` header, builds on a compute node, ETH rule 4) that refuses to run on a login node,
+never overwrites a versioned folder, registers its result in `$AUQ_SW/REGISTRY.md`, fills only missing or placeholder
+`site.conf` keys (backup first) and ends with `RESULT <name>: PASS|FAIL`.
+| Script | What | Default resources |
+|---|---|---|
+| `jobs/submit_setup.sh` | queues the four below (python first, then the other three in parallel, `afterok`) | login node, sbatch only |
+| `jobs/build_python.sh` | CPython 3.12 (uv, python-build-standalone) → `PY=`; `envs/qc-base` (numpy scipy h5py matplotlib pillow pyparsing six) | 4 cores, 1 h |
+| `jobs/run_tests.sh` | `auqjob doctor`, `auqjob selftest`, the Euler options, `tests/run_all.sh`, CPU check | 4 cores, 1 h |
+| `jobs/build_openmolcas.sh` | OpenMolcas b65003763, MKL ILP64 + OpenMP + HDF5 → `openmolcas/v26.06-mkl-omp` (`MOLCAS=`) and `-crpr` (CRPR patch); `pymolcas verify standard:000,003` | 16 cores, 8 h (≈ 10 min on 4 cores off Euler) |
+| `jobs/build_sharc.sh` | SHARC 4.1 ec7ae737 → `sharc/4.1` (`SHARC=`), patched `sharc/4.1-patched` (`SHARC_X=`), `wfoverlap_ascii.x`, `envs/sharc-4.1`; LVC_overlap test | 8 cores, 2 h |
+| `jobs/setup_canary.sh` | copies `canary/` to `~/auqchem/canary` with your share and prints the canary steps | login node, copy only |
+- Modules: `EULER_STACK` (default `stack/2025-06`) and `EULER_MODULES` (default `gcc cmake hdf5 intel-oneapi-mkl
+  openblas fftw`) [verify the names with `module avail` under the stack]. Network inside the jobs: `eth_proxy`.
+- `pymolcas verify` needs the group name: `verify 000 003` runs **no** test and still reports success; the job runs
+  `standard:000,003` and reads `build/test/result`.
+- The LVC test passes on: all 61 steps, step-0 Etot equal to SHARC's reference, Etot window < 0.05 eV. Later steps
+  are not compared (the reference used `phase_correction_algo zhou2020` and an Intel build; hops may differ).
+- SHARC's python tools import pyscf, numba, ...: put `envs/sharc-4.1/bin` first on PATH in SHARC stage scripts.
+- Disk: about 10 GB (OpenMolcas 2 × 3.7 GB, SHARC 0.5 GB, envs 1.5 GB, caches 0.5 GB).
+
 ## First-time setup
 1. **Discover** (maintainer, on a login node, read-only): `bash scripts/euler_discover.sh > euler_facts_<date>.txt`;
    copy the results into [references/euler_facts.md](references/euler_facts.md) with [validated <date>].
 2. **Group decisions** [group] in `references/group_setup.md`: data classification and the approved-service status of
    the Claude service in use; the share; `AUQ_SW`; shared site.conf path; per-person caps.
-3. **Per person:** `export AUQ_SITE_CONF=<shared site.conf>` in `~/.bashrc`; `~/.auqchem/guard/guard.conf` from
-   `templates/guard.conf.euler`; in a compute-node job: `$PY $AUQJOB doctor` and `$PY $AUQJOB selftest`.
-4. **Canary** per person and share: a held 1-core, 5-minute stage via `auqjob submit`. The guard releases it, it runs,
+3. **Software** (maintainer, once per software root): `bash jobs/submit_setup.sh`; all four logs end with
+   `RESULT ...: PASS`.
+4. **Per person:** `export AUQ_SITE_CONF=<shared site.conf>` in `~/.bashrc`; `~/.auqchem/guard/guard.conf` from
+   `templates/guard.conf.euler`; in a compute-node job: `bash jobs/submit_setup.sh --only tests`.
+5. **Canary** per person and share: `bash jobs/setup_canary.sh`, then the steps it prints: a held 1-core, ~2-minute
+   stage via `auqjob submit`. The guard releases it, it runs,
    gate PASS. Check `myjobs -j <id>`, `sacct -j <id> -o ReqMem,MaxRSS,Partition`, and while it runs
    `squeue -j <id> -o '%a %P'`: the account must print as the plain `<share>` in `ASSOCS`. A `<partition>/<share>`
    form there means the guard cannot match the job to its pool: stop and report it before any campaign.
@@ -136,5 +161,6 @@ marketplace must point at a version that has them (README of the group repo).
 - [references/euler_facts.md](references/euler_facts.md): every Euler fact with its source and status.
 - [references/group_setup.md](references/group_setup.md): group decisions, onboarding, updating.
 - [scripts/euler_discover.sh](scripts/euler_discover.sh): read-only fact collection with a draft site.conf.
+- [jobs/](jobs/): the setup jobs above; [canary/](canary/): the canary project.
 - [templates/site.conf.euler](templates/site.conf.euler), [templates/guard.conf.euler](templates/guard.conf.euler),
   [templates/stage_header.euler.slurm](templates/stage_header.euler.slurm).

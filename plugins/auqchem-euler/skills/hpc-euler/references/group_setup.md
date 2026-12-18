@@ -23,7 +23,9 @@ Record each decision with its date and who made it. Members read this; the agent
    `auqchem-euler@auqchem-group`, or open a group project whose `.claude/settings.json` lists them.
 4. `~/.bashrc`: `export AUQ_SITE_CONF=<shared site.conf>`; `~/.slurm/defaults`: `account=<share_name>`.
 5. `~/.auqchem/guard/guard.conf` from `templates/guard.conf.euler` with their caps.
-6. In a compute-node job: `$PY $AUQJOB doctor`, `$PY $AUQJOB selftest`; then the canary (SKILL.md).
+6. `bash jobs/submit_setup.sh --only tests` (doctor, selftest, test suite in a compute job); then
+   `bash jobs/setup_canary.sh` and the canary steps it prints (SKILL.md).
+   The shared software itself is built once per software root by a maintainer: `bash jobs/submit_setup.sh`.
 
 ## Updating AUQChem for the group
 - Automatic: the fork's weekly `sync-upstream` workflow moves branch `euler` (and tags `vX.Y.Z-euler`) once upstream's

@@ -42,7 +42,12 @@ Get updates with `claude plugin marketplace update auqchem-group`.
    - the share, the shared `site.conf` and software root;
    - the per-person core caps;
    - data classification.
-3. Each person follows "Onboarding a new member" in the same file. Then ask Claude *"set me up for AUQChem on
+3. A maintainer builds the shared software once (CPython, OpenMolcas at AUQChem's commit with the CRPR variant,
+   patched SHARC 4.1) with batch jobs, each ending in a test:
+   ```bash
+   bash ~/.claude/plugins/cache/auqchem-group/auqchem-euler/*/skills/hpc-euler/jobs/submit_setup.sh
+   ```
+4. Each person follows "Onboarding a new member" in the same file. Then ask Claude *"set me up for AUQChem on
    Euler"*, and the `hpc-euler` skill walks through it.
 
 ## How upgrades reach the group
