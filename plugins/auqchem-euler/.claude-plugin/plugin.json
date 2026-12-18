@@ -1,6 +1,6 @@
 {
   "name": "auqchem-euler",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "ETH Euler companion for AUQChem: how the hpc-s3df rules map onto Euler, a read-only discovery script and site/guard/stage templates.",
   "author": {
     "name": "Research group (ETH Zurich)"

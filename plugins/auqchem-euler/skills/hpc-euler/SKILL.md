@@ -65,8 +65,10 @@ These are hard limits for the agent, above any AUQChem default:
   releases nothing (F22: an unknown limit never means "no limit").
 - **`ReqNodeNotAvail, UnavailableNodes:...` only means queued** on Euler ("No user action is required; just patience"
   [docs]). auqjob would re-hold and avoid such jobs: set `WAIT_OK_EXTRA=ReqNodeNotAvail` in guard.conf.
-- **Jobs inherit the submitting shell's environment** [docs]: auqjob's `EXPORT_SCRUB` plus `module purge` in every
-  stage script.
+- **Jobs inherit the submitting shell's environment** [docs], **and `~/.bashrc` runs again at job start**
+  [validated 2026-12-18]: auqjob's `EXPORT_SCRUB` cannot remove what `.bashrc` sets. Every stage script does
+  `module purge` and `unset PYTHONPATH PYTHONHOME ...` (templates/stage_header.euler.slurm); never edit a member's
+  `.bashrc` for this, their own jobs may need it.
 - Default wall time is 1 h [docs]; auqjob always sets `-t` from the budget. The longest limit -> `MAX_TIME_DEFAULT`
   [verify: `sinfo -o '%P %l'`]. MaxArraySize -> `MAX_ARRAY_INDEX` [verify].
 - Preemption of share jobs: none documented; `PREEMPT_MODE_<share>=off` [verify: `sacctmgr show qos`].
