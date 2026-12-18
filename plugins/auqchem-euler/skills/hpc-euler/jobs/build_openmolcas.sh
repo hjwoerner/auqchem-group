@@ -53,12 +53,13 @@ build_one() {  # build_one <prefix> <patch or ''>
   fi
   mkdir -p "$P/build"
   ( cd "$P/build"
+    export PATH=$AUQ_SW/envs/qc-base/bin:$PATH   # PATCH 2026-12-18: pymolcas needs pyparsing (system python3 lacks it)
     cmake "$P/src" -DCMAKE_BUILD_TYPE=Release -DLINALG=MKL -DMKLROOT="$MKLROOT" -DOPENMP=ON -DHDF5=ON -DMPI=OFF \
       -DCMAKE_Fortran_FLAGS="$CPUFLAGS" -DCMAKE_C_FLAGS="$CPUFLAGS" -DCMAKE_CXX_FLAGS="$CPUFLAGS"
     make -j "$NCPU"
   ) > "$P/build.log" 2>&1 || { tail -n 40 "$P/build.log"; die "build failed: $P/build.log"; }
   { echo "commit $OM_COMMIT ($desc)"; echo "patch ${patch:-none}"; echo "cpu flags $CPUFLAGS"
-    echo "gfortran $(gfortran -dumpfullversion); MKLROOT $MKLROOT"; echo "modules ${EULER_STACK:-stack/2025-06} ${EULER_MODULES:-gcc cmake hdf5 intel-oneapi-mkl openblas fftw}"
+    echo "gfortran $(gfortran -dumpfullversion); MKLROOT $MKLROOT"; echo "modules ${EULER_STACK:-stack/2025-06} ${EULER_MODULES:-gcc/12.2.0 cmake hdf5/1.12.3 openblas openmpi/4.1.7 fftw/3.3.10-7ychwvk} MKLROOT=$MKLROOT"
     echo "built $(date +%F) on $(hostname) by build_openmolcas.sh"; } > "$P/BUILD_INFO"
   log "built $P"
 }

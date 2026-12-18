@@ -8,7 +8,8 @@
 #   AUQ_SW          software root (default: AUQ_SW= in site.conf)
 #   AUQCHEM_ROOT    auqchem plugin root (default: newest ~/.claude/plugins/cache/*/auqchem/*/)
 #   EULER_STACK     module stack (default stack/2025-06)
-#   EULER_MODULES   modules to load after the stack (default "gcc cmake hdf5 intel-oneapi-mkl openblas fftw")
+#   EULER_MODULES   modules to load after the stack (default "gcc/12.2.0 cmake hdf5/1.12.3 openblas openmpi/4.1.7 fftw/3.3.10-7ychwvk";
+#                   MKLROOT defaults to the system MKL 2023.2)
 #   NO_MODULES=1    do not touch modules (local tests off Euler)
 set -euo pipefail
 JOBS_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -63,9 +64,11 @@ euler_modules() {
   module purge
   module load "${EULER_STACK:-stack/2025-06}"
   local m
-  for m in ${EULER_MODULES:-gcc cmake hdf5 intel-oneapi-mkl openblas fftw}; do
+  for m in ${EULER_MODULES:-gcc/12.2.0 cmake hdf5/1.12.3 openblas openmpi/4.1.7 fftw/3.3.10-7ychwvk}; do   # PATCH 2026-12-18: stack/2025-06 names
     module load "$m" || die "module load $m failed: check 'module avail $m' under ${EULER_STACK:-stack/2025-06} and set EULER_MODULES"
   done
+  export MKLROOT=${MKLROOT:-/cluster/software/commercial/intel/2023.2/x86_64/mkl/2023.2.0}   # PATCH 2026-12-18: no MKL module in stack/2025-06; system MKL 2023.2
+  [[ -e $MKLROOT/lib/intel64/libmkl_gf_ilp64.so || -e $MKLROOT/lib/libmkl_gf_ilp64.so ]] || die "no MKL ILP64 under MKLROOT=$MKLROOT"
   module list 2>&1 | sed 's/^/  /'
   set -u
 }

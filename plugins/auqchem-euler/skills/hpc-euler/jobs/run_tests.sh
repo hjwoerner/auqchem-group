@@ -33,8 +33,11 @@ grep -q PARTITION_MODE "$AUQCHEM_ROOT"/skills/hpc-s3df/scripts/auqjob/bin/*.py 2
 grep -rq WAIT_OK_EXTRA "$AUQCHEM_ROOT/skills/hpc-s3df/scripts/auqjob" || failed+=(wait_ok_extra)
 
 log "== AUQChem test suite (codes molcas/sharc/ukrmol skipped here; they get their own build checks)"
-AUQ_PY=$QCPY bash "$AUQCHEM_ROOT/tests/run_all.sh" 2>&1 | tail -n 15; rc=${PIPESTATUS[0]}
+# PATCH 2026-12-18: full output (was | tail -n 15, which hid the FAIL lines) and keep the per-test logs
+AUQ_PY=$QCPY bash "$AUQCHEM_ROOT/tests/run_all.sh" 2>&1; rc=$?
 log "run_all rc=$rc"; [[ $rc == 0 ]] || failed+=(run_all)
+keep=$AUQ_SW/build-logs/tests-${SLURM_JOB_ID:-local}
+mkdir -p "$keep" && cp -a "${TMPDIR:-/tmp}"/auq_tests_* "$keep"/ 2>/dev/null && log "per-test logs kept in $keep" || log "WARNING: could not copy the per-test logs to $keep"
 
 log "== CPU check: the env's numpy must not need AVX-512 on this node"
 "$QCPY" -c 'import numpy; numpy.show_runtime()' 2>&1 | grep -E -i 'baseline|found|not_found|avx512' | head -n 6

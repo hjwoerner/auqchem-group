@@ -18,7 +18,7 @@ RELAY_HINT=ssh euler.ethz.ch; cd <project>; ./commandNOW.sh
 # Euler: "Don't specify partitions" (routing by --time); shares are accounts, -A <share_name> [docs 2026-12-18]
 PARTITION_MODE=auto
 SCONTROL_ACCOUNT=plain
-SQUEUE_ACCOUNT=plain
+SQUEUE_ACCOUNT=share                         # Euler shows -A es_x as normal/es_x [validated 2026-12-18, canary]
 DEFAULT_ASSOC=<share_name>                   # e.g. es_<group>; never 'public' for production unless agreed [group]
 
 MAX_ARRAY_INDEX=<MaxArraySize - 1>           # [verify] scontrol show config
