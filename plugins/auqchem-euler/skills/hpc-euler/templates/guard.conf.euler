@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+# auqjob guard configuration for ETH Euler: copy to $AUQ_HOME/guard/guard.conf (per person), then
+#   $PY $AUQJOB guard check-config && $PY $AUQJOB guard start
+# Shareholder accounts usually have no GrpTRES CPU limit for the guard to read, so BASE_ is REQUIRED: without it the
+# guard releases nothing on that account (F22: an unknown limit never means "no limit").
+
+ASSOCS=<shareholder account>
+BASE_<shareholder account>=<cores the group may use at once>   # [group] e.g. the share in cores
+CAP_PCT=25                       # [group] this person's share of BASE by day
+NIGHT_PCT=40                     # [group] and between NIGHT_START and NIGHT_END
+NIGHT_START=20
+NIGHT_END=7
+INTERVAL=120
+MANAGED=both
+
+# No preemption on shareholder accounts [verify]; if a preemptable QoS exists, declare it and route only
+# restartable work there, exactly as in hpc-s3df (PREFER_RESTART_*).
+PREEMPT_MODE_<shareholder account>=off
+
+BLOCKED_GRACE_S=120
+STALE_S=900
+AVOID_S=3600
+FULL_S=1800
+REQUEUE_OVERCAP=yes

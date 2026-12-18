@@ -1,0 +1,25 @@
+{
+  "name": "auqchem-group",
+  "owner": {
+    "name": "Research group (ETH Zurich)"
+  },
+  "metadata": {
+    "description": "Group marketplace: AUQChem (Agentic Ultrafast Quantum Chemistry, F. Vismarra, SLAC) plus the group's ETH Euler cluster companion."
+  },
+  "plugins": [
+    {
+      "name": "auqchem",
+      "description": "AUQChem skill tree, tools and the auqjob Slurm job layer. Pinned to an upstream release; move the ref deliberately (see README).",
+      "source": {
+        "source": "github",
+        "repo": "fedefirefox/AUQChem",
+        "ref": "v1.5.3"
+      }
+    },
+    {
+      "name": "auqchem-euler",
+      "description": "ETH Euler companion for AUQChem: how the hpc-s3df rules map onto Euler, a read-only discovery script and site/guard/stage templates.",
+      "source": "./plugins/auqchem-euler"
+    }
+  ]
+}

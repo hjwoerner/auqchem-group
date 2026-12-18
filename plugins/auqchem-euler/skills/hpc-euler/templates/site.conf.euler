@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+# auqjob site configuration for ETH Euler. One copy for the group, e.g. <group storage>/auqchem/site.conf, and in
+# every member's ~/.bashrc:  export AUQ_SITE_CONF=<group storage>/auqchem/site.conf
+# Fill the <...> values from scripts/euler_discover.sh; every line marked [verify] needs its output.
+
+SLURM_BIN=<dir of sbatch>                    # [verify] discovery: "DRAFT site.conf"
+LOGIN_NODES=euler.ethz.ch                    # ssh mode only (agent on a laptop); key-based, non-interactive
+SSH_OPTS=-o BatchMode=yes -o ConnectTimeout=10
+AUQ_SW=<group storage>/software              # [group] the ONE shared software root (hpc-s3df software_root.md)
+PY=<group storage>/software/python/<cpython-3.12...>/bin/python3.12   # standalone CPython under AUQ_SW
+RELAY_HINT=ssh euler.ethz.ch; cd <project>; ./commandNOW.sh
+
+# Euler routes jobs to a partition by --time; the share belongs to the account [verify: sinfo, my_share_info]
+PARTITION_MODE=auto
+SCONTROL_ACCOUNT=plain
+SQUEUE_ACCOUNT=plain
+DEFAULT_ASSOC=<shareholder account>          # [verify] e.g. the es_... account from my_share_info
+
+MAX_ARRAY_INDEX=<MaxArraySize - 1>           # [verify] scontrol show config
+MAX_TIME_DEFAULT=<longest standard limit>    # [verify] sinfo -o '%P %l' (e.g. 5-00:00:00)
+TIME_FACTOR=1.5
+
+# Shareholder jobs are not preempted unless the QoS says so [verify: sacctmgr show qos ... preemptmode]
+PREEMPT_MODE_<shareholder account>=off
+
+EXPORT_SCRUB=MOLCAS_MEM MOLCAS_THREADS OMP_NUM_THREADS MKL_NUM_THREADS OPENBLAS_NUM_THREADS PYTHONPATH PYTHONHOME PYTHONSTARTUP VIRTUAL_ENV CONDA_PREFIX LD_PRELOAD LMOD_FAMILY_COMPILER
+POLL_MAX_S=270
+CMDNOW_EXPIRE_H=24
+STALE_SNAPSHOT_H=6

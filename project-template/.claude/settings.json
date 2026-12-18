@@ -1,0 +1,14 @@
+{
+  "extraKnownMarketplaces": {
+    "auqchem-group": {
+      "source": {
+        "source": "github",
+        "repo": "<org>/auqchem-group"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "auqchem@auqchem-group": true,
+    "auqchem-euler@auqchem-group": true
+  }
+}
