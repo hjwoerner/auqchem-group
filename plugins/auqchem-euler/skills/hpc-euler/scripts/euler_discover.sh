@@ -65,8 +65,12 @@ for t in git uv conda micromamba tmux node claude; do printf '%s: %s\n' "$t" "$(
 section "DRAFT site.conf (review every line)"
 max_arr=$(scontrol show config 2>/dev/null | awk -F'= *' '/^MaxArraySize/{print $2}')
 slurm_bin=$(command -v sbatch >/dev/null 2>&1 && dirname "$(command -v sbatch)" || echo "<dir of sbatch>")
-acct=$(sacctmgr -nP show assoc user="$USER" format=account 2>/dev/null | sort -u | head -n 1)
-longest=$(sinfo -h -o '%l' 2>/dev/null | grep -v infinite | sort -t- -k1,1n -k2 | tail -n 1)
+# The account Slurm charges by default (~/.slurm/defaults, else the user's DefaultAccount), not the first one by name
+acct=$(sed -n 's/^ *account *= *//p' "$HOME/.slurm/defaults" 2>/dev/null | head -n 1)
+[ -n "$acct" ] || acct=$(sacctmgr -nP show user "$USER" format=defaultaccount 2>/dev/null | head -n 1)
+# Longest limit among partitions that are UP (a DOWN partition's limit is not usable)
+longest=$(sinfo -h -o '%a %l' 2>/dev/null | awk '$1=="up"{print $2}' | grep -v infinite |
+          awk -F'[-:]' '{s=(NF==4)?$1*86400+$2*3600+$3*60+$4:$1*3600+$2*60+$3; print s, $0}' | sort -n | tail -n 1 | cut -d' ' -f2)
 cat <<EOF
 SLURM_BIN=$slurm_bin
 LOGIN_NODES=
@@ -82,4 +86,4 @@ AUQ_SW=<group storage>/software
 PY=<group storage>/software/python/<cpython>/bin/python3.12
 EOF
 echo
-echo "Note: the list of accounts above may hold more than one; choose the share the work should run on."
+echo "Note: DEFAULT_ASSOC is your default account; if you hold several shares, choose the one the work should be charged to."
