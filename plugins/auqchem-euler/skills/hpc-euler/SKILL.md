@@ -124,7 +124,9 @@ marketplace must point at a version that has them (README of the group repo).
 3. **Per person:** `export AUQ_SITE_CONF=<shared site.conf>` in `~/.bashrc`; `~/.auqchem/guard/guard.conf` from
    `templates/guard.conf.euler`; in a compute-node job: `$PY $AUQJOB doctor` and `$PY $AUQJOB selftest`.
 4. **Canary** per person and share: a held 1-core, 5-minute stage via `auqjob submit`. The guard releases it, it runs,
-   gate PASS. Check `myjobs -j <id>`, `sacct -j <id> -o ReqMem,MaxRSS,Partition`.
+   gate PASS. Check `myjobs -j <id>`, `sacct -j <id> -o ReqMem,MaxRSS,Partition`, and while it runs
+   `squeue -j <id> -o '%a %P'`: the account must print as the plain `<share>` in `ASSOCS`. A `<partition>/<share>`
+   form there means the guard cannot match the job to its pool: stop and report it before any campaign.
 
 ## References and files
 - [references/euler_facts.md](references/euler_facts.md): every Euler fact with its source and status.

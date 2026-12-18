@@ -22,6 +22,15 @@ run scontrol show config | grep -E '^(ClusterName|SLURM_VERSION|MaxArraySize|Max
 section "partitions: name, time limit, nodes, CPUs, features"
 run sinfo -o '%P|%l|%D|%c|%m|%f' | sort -u
 
+section "partition state, priority tier and preemption (Euler preempts by tier)"
+if command -v scontrol >/dev/null 2>&1; then
+  scontrol -o show partition 2>/dev/null |
+    sed -E 's/.*PartitionName=([^ ]+).*PriorityTier=([^ ]+).*MaxTime=([^ ]+).*PreemptMode=([^ ]+).*State=([^ ]+).*/\1 tier=\2 maxtime=\3 preempt=\4 state=\5/' |
+    head -n 60
+else
+  echo "(scontrol: not found)"
+fi
+
 section "your accounts (associations)"
 run sacctmgr -nP show assoc user="$USER" format=account,partition,qos,defaultqos,grptres,maxtres,maxwall
 run my_share_info
@@ -81,7 +90,7 @@ DEFAULT_ASSOC=${acct:-<account from my_share_info>}
 MAX_ARRAY_INDEX=$( [ -n "$max_arr" ] && echo $(( max_arr - 1 )) || echo "<MaxArraySize - 1>" )
 MAX_TIME_DEFAULT=${longest:-<longest standard partition limit>}
 TIME_FACTOR=1.5
-PREEMPT_MODE_${acct:-<account>}=off      # check the QoS section above
+PREEMPT_MODE_${acct:-<account>}=off      # keep only if the partitions jobs land in have the top tier (section above)
 AUQ_SW=<group storage>/software
 PY=<group storage>/software/python/<cpython>/bin/python3.12
 EOF
