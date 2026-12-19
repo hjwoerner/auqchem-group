@@ -5,7 +5,7 @@ Record each decision with its date and who made it. Members read this; the agent
 ## Decisions
 | Item | Decision | Date |
 |---|---|---|
-| Claude service and ETH approval | which Claude service the group uses, and whether it is on ETH's list of approved external cloud services (decides whether non-public data may be shown to it) | |
+| Claude service and ETH approval | Not confirmed as on ETH's list of approved external cloud services: **public data only** until confirmed (unpublished results stay off-limits to Claude) | 2026-12-18 |
 | Data classification per project | each project README states public / internal / confidential; default for unlabelled: internal | |
 | Production share | `<share_name>` (`es_...`) | |
 | Shared site.conf | `/cluster/project/<group>/auqchem/site.conf`; members: `export AUQ_SITE_CONF=...` | |
@@ -28,8 +28,10 @@ Record each decision with its date and who made it. Members read this; the agent
    The shared software itself is built once per software root by a maintainer: `bash jobs/submit_setup.sh`.
 
 ## Updating AUQChem for the group
-- Automatic: the fork's weekly `sync-upstream` workflow moves branch `euler` (and tags `vX.Y.Z-euler`) once upstream's
-  checks and all self-tests pass. An `upstream-sync` issue in the fork means a person must resolve it.
-- After a new `-euler` tag: read upstream's `docs/RELEASE_x.y.md`, run `auqjob selftest` on Euler in a job, tell the
-  group. Members: `claude plugin marketplace update auqchem-group`.
+- The marketplace installs upstream AUQChem (fedefirefox/AUQChem) at one pinned commit (`sha` in the group repo's
+  `.claude-plugin/marketplace.json`). Since 1.6.0 upstream carries the Euler site options, so there is no group fork
+  [group, 2026-12-19].
+- To move the pin (maintainer): read upstream's `docs/RELEASE_x.y.md`; run `tests/run_all.sh` and `auqjob selftest`
+  of the new commit in an Euler batch job; run the canary (guard release, gate PASS); then update the `sha`, push,
+  and tell the group. Members: `claude plugin marketplace update auqchem-group`.
 - A running campaign keeps the version it started with (recorded in the project's METHOD.md).
