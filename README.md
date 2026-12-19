@@ -51,19 +51,17 @@ Get updates with `claude plugin marketplace update auqchem-group`.
    Euler"*, and the `hpc-euler` skill walks through it.
 
 ## How upgrades reach the group
-- `auqchem` comes from the group fork [hjwoerner/AUQChem](https://github.com/hjwoerner/AUQChem), branch `euler`. It is
-  the newest upstream release plus our Euler site options (`PARTITION_MODE=auto`, `WAIT_OK_EXTRA`).
-- Every Monday the fork's `sync-upstream` workflow:
-  - checks fedefirefox/AUQChem for a new release tag;
-  - replays our commits onto it;
-  - runs upstream's own checks and all self-tests;
-  - only then updates `euler` and tags `vX.Y.Z-euler`.
-- If something needs a person (a conflict, a failing test), `euler` stays on the last good version and the fork gets
-  an issue labelled `upstream-sync`.
-- Members pick up new versions with `claude plugin marketplace update auqchem-group`. For a long campaign, record
-  the `vX.Y.Z-euler` tag it started with in the project's METHOD.md.
-- Once upstream merges our two auqjob changes (proposed as a pull request), the sync drops our copies automatically
-  and the fork carries only the sync workflow.
+- `auqchem` comes straight from upstream, [fedefirefox/AUQChem](https://github.com/fedefirefox/AUQChem), pinned to
+  one commit (`sha` in `.claude-plugin/marketplace.json`; now AUQChem 1.6.2). The Euler site options
+  (`PARTITION_MODE=auto`, `WAIT_OK_EXTRA`, `SQUEUE_ACCOUNT=share`) are upstream since 1.6.0, so the group fork is no
+  longer needed.
+- A new upstream release reaches the group only when a maintainer moves the pin, after:
+  - reading upstream's `docs/RELEASE_x.y.md`;
+  - `tests/run_all.sh` and `auqjob selftest` of that commit in an Euler batch job;
+  - the canary (`jobs/setup_canary.sh`) released by the guard, gate PASS.
+- Members then run `claude plugin marketplace update auqchem-group`. For a long campaign, record the AUQChem version
+  (or commit) it started with in the project's METHOD.md.
+- Group fixes for AUQChem go upstream as pull requests from a personal fork.
 
 ## Status
 - Euler facts are tagged `[docs 2026-12-18]` (read in docs.hpc.ethz.ch) or `[verify]` (needs the discovery run:
