@@ -52,7 +52,7 @@ Get updates with `claude plugin marketplace update auqchem-group`.
 
 ## How upgrades reach the group
 - `auqchem` comes straight from upstream, [fedefirefox/AUQChem](https://github.com/fedefirefox/AUQChem), pinned to
-  one commit (`sha` in `.claude-plugin/marketplace.json`; now AUQChem 1.6.2). The Euler site options
+  one commit (`sha` in `.claude-plugin/marketplace.json`; now AUQChem 1.8.0). The Euler site options
   (`PARTITION_MODE=auto`, `WAIT_OK_EXTRA`, `SQUEUE_ACCOUNT=share`) are upstream since 1.6.0, so the group fork is no
   longer needed.
 - A new upstream release reaches the group only when a maintainer moves the pin, after:
